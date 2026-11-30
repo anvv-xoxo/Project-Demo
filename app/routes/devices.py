@@ -2,7 +2,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response, status
 
-from app.models import DeviceCreate, DeviceResponse, DeviceSummary, StatusUpdate
+from app.models import (
+    AlertResponse,
+    DeviceCreate,
+    DeviceResponse,
+    DeviceSummary,
+    StatusUpdate,
+)
 from app.repositories.device_repository import InMemoryDeviceRepository
 from app.services.probe import simulate_device_probe
 from app.services.device_service import DeviceService
@@ -24,6 +30,11 @@ def list_devices() -> list[DeviceResponse]:
 @router.get("/summary", response_model=DeviceSummary)
 def get_device_summary() -> DeviceSummary:
     return device_service.get_device_summary()
+
+
+@router.get("/alerts", response_model=list[AlertResponse])
+def list_alerts() -> list[AlertResponse]:
+    return device_service.list_alerts()
 
 
 @router.get("/{device_id}/probe")

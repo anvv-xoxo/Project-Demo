@@ -1,8 +1,11 @@
+import asyncio
+
 import pytest
 from pydantic import ValidationError
 
 from app.models import AlertResponse, DeviceCreate
 from app.repositories.device_repository import InMemoryDeviceRepository
+from app.services.probe import simulate_device_probe
 from app.services.device_service import (
     DeviceAlreadyExistsError,
     DeviceNotFoundError,
@@ -117,6 +120,26 @@ def test_status_update_creates_only_one_offline_alert(service: DeviceService) ->
     assert len(alerts) == 1
     assert alerts[0].device_id == online.device_id
     assert alerts[0].message == "Device is offline"
+
+
+def test_simulated_probe_does_not_change_device_or_alerts(
+    service: DeviceService,
+) -> None:
+    device = service.register(
+        DeviceCreate(name="router-1", device_type="router", ip_address="192.168.1.1")
+    )
+    service.update_status(device.device_id, "offline")
+    alerts_before_probe = service.list_alerts()
+
+    result = asyncio.run(simulate_device_probe(str(device.device_id)))
+
+    assert result == {
+        "device_id": str(device.device_id),
+        "reachable": True,
+        "simulated": True,
+    }
+    assert service.get_device(device.device_id).status == "offline"
+    assert service.list_alerts() == alerts_before_probe
 
 
 def test_get_and_update_raise_for_missing_device(service: DeviceService) -> None:
