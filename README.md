@@ -10,3 +10,5 @@ uvicorn app.main:app --reload
 ```
 
 The API is available at `http://127.0.0.1:8000`; interactive docs are at `/docs`.
+
+Devices and alerts are stored in memory, so restarting the server resets them.

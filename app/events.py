@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.models import AlertResponse
+
 if TYPE_CHECKING:
     from app.repositories.device_repository import InMemoryDeviceRepository
 
@@ -28,5 +30,6 @@ def publish_device_event(event: DeviceEvent) -> None:
 def create_offline_alert(
     repository: InMemoryDeviceRepository, device_id: UUID
 ) -> None:
-    # TODO: Implement offline alert creation in Step 6.
-    pass
+    repository.save_alert(
+        AlertResponse(device_id=device_id, message="Device is offline")
+    )

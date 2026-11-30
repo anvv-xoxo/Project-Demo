@@ -10,8 +10,12 @@ from app.services.device_service import (
 )
 
 
-def test_device_lifecycle() -> None:
-    service = DeviceService(InMemoryDeviceRepository())
+@pytest.fixture
+def service() -> DeviceService:
+    return DeviceService(InMemoryDeviceRepository())
+
+
+def test_device_lifecycle(service: DeviceService) -> None:
     created = service.register(
         DeviceCreate(name="router-1", device_type="router", ip_address="192.168.1.1")
     )
@@ -26,8 +30,42 @@ def test_device_lifecycle() -> None:
         service.get(created.device_id)
 
 
-def test_repository_returns_detached_device_and_alert_copies() -> None:
-    service = DeviceService(InMemoryDeviceRepository())
+def test_get_device_summary_counts_and_sorts_types(service: DeviceService) -> None:
+    service.register(
+        DeviceCreate(name="router-1", device_type="router", ip_address="192.168.1.1")
+    )
+    service.register(
+        DeviceCreate(name="switch-1", device_type="switch", ip_address="192.168.1.2")
+    )
+    service.register(
+        DeviceCreate(
+            name="router-2",
+            device_type="router",
+            ip_address="192.168.1.3",
+            status="offline",
+        )
+    )
+
+    summary = service.get_device_summary()
+
+    assert summary.total_devices == 3
+    assert summary.online_count == 2
+    assert summary.offline_count == 1
+    assert summary.device_types == ["router", "switch"]
+
+
+def test_get_device_summary_for_empty_repository(service: DeviceService) -> None:
+    summary = service.get_device_summary()
+
+    assert summary.total_devices == 0
+    assert summary.online_count == 0
+    assert summary.offline_count == 0
+    assert summary.device_types == []
+
+
+def test_repository_returns_detached_device_and_alert_copies(
+    service: DeviceService,
+) -> None:
     device = service.register(
         DeviceCreate(name="sensor-1", device_type="server", ip_address="10.0.0.5")
     )
@@ -47,8 +85,7 @@ def test_device_create_validates_ipv4() -> None:
         DeviceCreate(name="invalid", device_type="router", ip_address="not-an-ip")
 
 
-def test_register_rejects_duplicate_ids() -> None:
-    service = DeviceService(InMemoryDeviceRepository())
+def test_register_rejects_duplicate_ids(service: DeviceService) -> None:
     device = DeviceCreate(
         name="router-1", device_type="router", ip_address="192.168.1.1"
     )
@@ -58,13 +95,7 @@ def test_register_rejects_duplicate_ids() -> None:
         service.register(device)
 
 
-def test_status_update_alerts_only_on_online_to_offline(monkeypatch) -> None:
-    service = DeviceService(InMemoryDeviceRepository())
-    alert_calls: list[tuple[object, object]] = []
-    monkeypatch.setattr(
-        "app.services.device_service.create_offline_alert",
-        lambda repository, device_id: alert_calls.append((repository, device_id)),
-    )
+def test_status_update_creates_only_one_offline_alert(service: DeviceService) -> None:
     offline = service.register(
         DeviceCreate(
             name="offline-server",
@@ -74,23 +105,28 @@ def test_status_update_alerts_only_on_online_to_offline(monkeypatch) -> None:
         )
     )
     service.update_status(offline.device_id, "offline")
-    assert alert_calls == []
+    assert service.list_alerts() == []
 
     online = service.register(
         DeviceCreate(name="online-router", device_type="router", ip_address="10.0.0.2")
     )
     service.update_status(online.device_id, "offline")
     service.update_status(online.device_id, "offline")
-    assert alert_calls == [(service.repository, online.device_id)]
+
+    alerts = service.list_alerts()
+    assert len(alerts) == 1
+    assert alerts[0].device_id == online.device_id
+    assert alerts[0].message == "Device is offline"
 
 
-def test_get_and_update_raise_for_missing_device() -> None:
-    service = DeviceService(InMemoryDeviceRepository())
+def test_get_and_update_raise_for_missing_device(service: DeviceService) -> None:
     missing_id = DeviceCreate(
         name="missing", device_type="switch", ip_address="10.0.0.3"
     ).device_id
 
     with pytest.raises(DeviceNotFoundError):
-        service.get(missing_id)
+        service.get_device(missing_id)
     with pytest.raises(DeviceNotFoundError):
         service.update_status(missing_id, "offline")
+    with pytest.raises(DeviceNotFoundError):
+        service.delete_device(missing_id)

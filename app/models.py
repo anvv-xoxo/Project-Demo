@@ -30,6 +30,13 @@ class DeviceResponse(BaseModel):
     status: DeviceStatus = "online"
 
 
+class DeviceSummary(BaseModel):
+    total_devices: int
+    online_count: int
+    offline_count: int
+    device_types: list[DeviceType]
+
+
 class AlertResponse(BaseModel):
     device_id: UUID
     message: str
