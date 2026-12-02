@@ -10,7 +10,7 @@ from app.models import (
     DeviceStatus,
     DeviceSummary,
 )
-from app.repositories.device_repository import InMemoryDeviceRepository
+from app.repositories.device_repository import DeviceRepository
 
 
 class DeviceAlreadyExistsError(Exception):
@@ -22,7 +22,7 @@ class DeviceNotFoundError(Exception):
 
 
 class DeviceService:
-    def __init__(self, repository: InMemoryDeviceRepository) -> None:
+    def __init__(self, repository: DeviceRepository) -> None:
         self.repository = repository
 
     def register(self, payload: DeviceCreate) -> DeviceResponse:
@@ -80,8 +80,3 @@ class DeviceService:
 
     def list_alerts(self) -> list[AlertResponse]:
         return self.repository.list_alerts()
-
-    def delete_device(self, device_id: UUID) -> None:
-        if not self.repository.delete_device(device_id):
-            raise DeviceNotFoundError(f"Device {device_id} not found")
-        publish_device_event(DeviceEvent(event_type="device.deleted", device_id=device_id))

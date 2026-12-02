@@ -28,10 +28,6 @@ def test_device_lifecycle(service: DeviceService) -> None:
     updated = service.update_status(created.device_id, "offline")
     assert updated.status == "offline"
 
-    service.delete_device(created.device_id)
-    with pytest.raises(DeviceNotFoundError):
-        service.get(created.device_id)
-
 
 def test_get_device_summary_counts_and_sorts_types(service: DeviceService) -> None:
     service.register(
@@ -151,5 +147,3 @@ def test_get_and_update_raise_for_missing_device(service: DeviceService) -> None
         service.get_device(missing_id)
     with pytest.raises(DeviceNotFoundError):
         service.update_status(missing_id, "offline")
-    with pytest.raises(DeviceNotFoundError):
-        service.delete_device(missing_id)
