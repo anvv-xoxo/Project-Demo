@@ -68,6 +68,15 @@ def test_startup_creates_database_tables(
 ) -> None:
     Base.metadata.drop_all(test_engine)
     monkeypatch.setattr(main, "engine", test_engine)
+    configure_calls = 0
+    original_configure_logging = main.configure_logging
+
+    def track_configure_logging() -> None:
+        nonlocal configure_calls
+        configure_calls += 1
+        original_configure_logging()
+
+    monkeypatch.setattr(main, "configure_logging", track_configure_logging)
 
     async def run_lifespan() -> None:
         async with main.lifespan(main.app):
@@ -75,6 +84,7 @@ def test_startup_creates_database_tables(
 
     asyncio.run(run_lifespan())
 
+    assert configure_calls == 1
     assert {"devices", "alerts"} <= set(inspect(test_engine).get_table_names())
 
 
