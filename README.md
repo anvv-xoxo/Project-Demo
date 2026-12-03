@@ -29,11 +29,11 @@ To try the alert workflow with a new device ID, run:
 
 ```bash
 DEVICE_ID="$(python -c 'import uuid; print(uuid.uuid4())')"
-curl -i -X POST http://127.0.0.1:8000/devices \
+curl -i -X POST http://127.0.0.1:18766/devices \
   -H 'Content-Type: application/json' \
   -H 'X-Request-ID: lab-trace-register-401' \
   -d "{\"device_id\":\"$DEVICE_ID\",\"name\":\"demo-router\",\"device_type\":\"router\",\"ip_address\":\"192.168.10.254\",\"status\":\"online\"}"
-curl -i -X PATCH "http://127.0.0.1:8000/devices/$DEVICE_ID/status" \
+curl -i -X PATCH "http://127.0.0.1:18766/devices/$DEVICE_ID/status" \
   -H 'Content-Type: application/json' \
   -H 'X-Request-ID: lab-trace-401' \
   -d '{"status":"offline"}'
@@ -93,10 +93,39 @@ The API includes device creation, listing, lookup, and status updates, plus
 `GET /devices/{device_id}/probe`. The probe is simulated and does not change device
 status or create alerts.
 
-Use `POST /devices` to create a device, `GET /devices` and
-`GET /devices/{device_id}` to read devices, and `PATCH /devices/{device_id}/status`
-to update a device status. These operations are also available in Swagger UI at
-`/docs`.
+`POST /devices` registers a device and returns `201 Created`. Its JSON body
+requires `name` (1-100 characters after trimming whitespace), `device_type`
+(`router`, `switch`, or `server`), and an IPv4 `ip_address`. `device_id` is
+optional and generated when omitted; `status` is optional and defaults to
+`online` (`online` or `offline`). Invalid fields return `422`; reusing an
+existing `device_id` returns `409 Conflict` with a useful detail message.
+`GET /devices` and `GET /devices/{device_id}` read devices, and
+`PATCH /devices/{device_id}/status` updates status. These operations are also
+available in Swagger UI at `/docs`.
+
+The React dashboard calls `/devices` on its own origin; Vite proxies that path
+to the API at `http://127.0.0.1:18766`, so development does not require separate
+backend CORS configuration.
+
+## Device search and analytics
+
+`GET /devices` returns a JSON list and accepts optional `status`, `device_type`,
+`search`, `limit`, and `offset` query parameters. Results are ordered by
+`device_id`; an offset without a limit uses the default page size of 20, while
+requests with neither return all matching devices. Limits must be between 1
+and 100.
+
+The dashboard registers devices through `POST /devices`, searches and filters
+through the same `GET /devices` endpoint, and reads grouped device and alert
+metrics from `GET /analytics/devices`. Analytics include totals by type/status,
+alert counts by device, repeated-alert devices, and the latest alert per device.
+
+Seed the 15 repeatable sample devices with `python scripts/seed_devices.py`.
+The script skips records matching an existing sample name or IP address and
+does not overwrite learner records. Seed the explicitly marked alert examples
+with `python scripts/seed_demo_alerts.py`; run
+`python scripts/seed_demo_alerts.py --cleanup` to remove only those marked
+examples. Back up `netpulse.db` before changing or cleaning learner data.
 
 The standalone CRUD demo illustrates deletion with `session.delete()` against
 its own temporary database; the API does not expose a public delete endpoint.

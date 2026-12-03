@@ -1,0 +1,20 @@
+GET /devices: 200 records: 24
+GET /devices?status=offline: 200 records: 11
+GET /analytics/devices: 200
+Analytics totals: {'total_devices': 24, 'online_count': 13, 'offline_count': 11, 'total_alerts': 11, 'repeated_alert_device_count': 1}
+Type aggregates: [{'device_type': 'router', 'total_count': 13, 'online_count': 4, 'offline_count': 9}, {'device_type': 'server', 'total_count': 5, 'online_count': 4, 'offline_count': 1}, {'device_type': 'switch', 'total_count': 6, 'online_count': 5, 'offline_count': 1}]
+Repeated-alert devices: [{'device_id': '15304812-1903-4263-825e-43e290681645', 'name': 'Cisco-Core-Router-01', 'device_type': 'router', 'status': 'online', 'alert_count': 2}]
+Latest alerts: 10
+Alert indexes after app startup: [(0, 'ix_alerts_device_timestamp_id', 0, 'c', 0)]
+[device alert count/group-by]
+6 | 0 | 0 | SCAN alerts USING COVERING INDEX ix_alerts_device_timestamp_id
+[latest alert row-number subquery]
+3 | 0 | 0 | CO-ROUTINE (subquery-2)
+6 | 3 | 0 | SCAN alerts USING COVERING INDEX ix_alerts_device_timestamp_id
+23 | 3 | 0 | USE TEMP B-TREE FOR RIGHT PART OF ORDER BY
+45 | 0 | 0 | SCAN (subquery-2)
+[device-alert left join]
+8 | 0 | 0 | SCAN d USING INDEX sqlite_autoindex_devices_1
+11 | 0 | 0 | SEARCH a USING COVERING INDEX ix_alerts_device_timestamp_id (device_id=?) LEFT-JOIN
+Integrity check: ok
+Foreign key check: []

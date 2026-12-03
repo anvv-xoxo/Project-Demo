@@ -11,7 +11,9 @@ from starlette.responses import Response
 
 import app.db.models
 from app.db.database import Base, engine, session_dependency
+from app.db.models import AlertRow
 from app.logging_config import configure_logging
+from app.routes.analytics import router as analytics_router
 from app.routes.devices import router as devices_router
 from app.services.device_service import DeviceAlreadyExistsError, DeviceNotFoundError
 
@@ -23,6 +25,8 @@ _REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     Base.metadata.create_all(bind=engine)
+    for index in AlertRow.__table__.indexes:
+        index.create(bind=engine, checkfirst=True)
     yield
 
 
@@ -33,6 +37,7 @@ app = FastAPI(
     dependencies=[session_dependency],
 )
 app.include_router(devices_router, prefix="/devices", tags=["devices"])
+app.include_router(analytics_router)
 
 
 @app.middleware("http")

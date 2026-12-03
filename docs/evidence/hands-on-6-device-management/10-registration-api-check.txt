@@ -1,0 +1,3 @@
+POST /devices: 201 {'device_id': '235ff2cb-f678-4c47-90ac-5d568273cc03', 'name': 'registration-check-router', 'device_type': 'router', 'ip_address': '198.51.100.10', 'status': 'online'}
+GET persisted device: 200 True
+Duplicate ID: 409 {'detail': 'Device 235ff2cb-f678-4c47-90ac-5d568273cc03 already exists'}

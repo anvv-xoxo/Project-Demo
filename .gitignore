@@ -3,5 +3,6 @@ __pycache__/
 .venv/
 venv/
 /netpulse.db
+/docs/evidence/hands-on-7-sqlite-analytics/*.db
 frontend/node_modules/
 frontend/dist/

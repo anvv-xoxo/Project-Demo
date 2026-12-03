@@ -9,6 +9,10 @@ export default defineConfig({
         target: "http://127.0.0.1:18766",
         changeOrigin: true,
       },
+      "/analytics": {
+        target: "http://127.0.0.1:18766",
+        changeOrigin: true,
+      },
     },
   },
 });

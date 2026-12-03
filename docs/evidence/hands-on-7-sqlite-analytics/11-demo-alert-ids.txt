@@ -1,0 +1,8 @@
+DEMO alerts (ID, device name, message, timestamp):
+(8, 'Cisco-Core-Router-01', '[DEMO] Link latency observed', '2026-12-03 09:46:29.971858')
+(9, 'Cisco-Core-Router-01', '[DEMO] Packet loss detected', '2026-12-03 09:46:29.971862')
+(10, 'Branch-Router-02', '[DEMO] Intermittent connectivity observed', '2026-12-03 09:46:29.971863')
+(11, 'App-Server-01', '[DEMO] CPU utilization threshold exceeded', '2026-12-03 09:46:29.971864')
+Count: 4
+Repeated alerts: [('Cisco-Core-Router-01', 2)]
+Latest per device: [('App-Server-01', '[DEMO] CPU utilization threshold exceeded', '2026-12-03 09:46:29.971864'), ('Branch-Router-02', '[DEMO] Intermittent connectivity observed', '2026-12-03 09:46:29.971863'), ('Cisco-Core-Router-01', '[DEMO] Packet loss detected', '2026-12-03 09:46:29.971862'), ('evidence-router', 'Device is offline', '2026-12-03 04:09:45.541566'), ('request-trace-demo', 'Device is offline', '2026-12-03 03:57:09.042144'), ('request-trace-verification', 'Device is offline', '2026-12-02 10:25:02.506710'), ('capstone-hands-on-3', 'Device is offline', '2026-12-02 09:40:38.192517'), ('swagger-crud-verification-20261202', 'Device is offline', '2026-12-02 07:08:29.150794'), ('swagger-verification-router', 'Device is offline', '2026-12-02 06:13:39.268459'), ('persistence-check-router', 'Device is offline', '2026-12-02 06:09:00.867661')]

@@ -1,0 +1,1 @@
+[{"device_id":"15304812-1903-4263-825e-43e290681645","name":"Cisco-Core-Router-01","device_type":"router","ip_address":"192.168.60.11","status":"online"},{"device_id":"4b1f2595-1a2b-496d-b2e6-2a3f9c40c12f","name":"Cisco-Edge-Switch-01","device_type":"switch","ip_address":"10.20.60.21","status":"online"}]

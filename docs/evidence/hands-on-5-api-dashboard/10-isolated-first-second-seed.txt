@@ -1,0 +1,5 @@
+First seed: (15, 0)
+Second seed: (0, 15)
+Totals: 16 devices
+Statuses: [('offline', 4), ('online', 12)]
+Original remains: True

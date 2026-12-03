@@ -68,6 +68,78 @@ def ordered_devices(client: TestClient) -> list[str]:
     return device_ids
 
 
+def test_register_device_validates_defaults_and_persists(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/devices",
+        json={
+            "name": "  dashboard-router  ",
+            "device_type": "router",
+            "ip_address": "192.168.10.20",
+        },
+        headers={"X-Request-ID": "register-device-test-401"},
+    )
+
+    assert response.status_code == 201
+    assert response.headers["X-Request-ID"] == "register-device-test-401"
+    created = response.json()
+    assert UUID(created["device_id"])
+    assert created["name"] == "dashboard-router"
+    assert created["device_type"] == "router"
+    assert created["ip_address"] == "192.168.10.20"
+    assert created["status"] == "online"
+
+    persisted = client.get(f"/devices/{created['device_id']}")
+    assert persisted.status_code == 200
+    assert persisted.json() == created
+
+
+def test_register_device_rejects_duplicate_id_with_conflict(
+    client: TestClient,
+) -> None:
+    payload = {
+        "device_id": "00000000-0000-0000-0000-000000000123",
+        "name": "duplicate-test",
+        "device_type": "switch",
+        "ip_address": "192.168.10.21",
+    }
+
+    assert client.post("/devices", json=payload).status_code == 201
+    duplicate = client.post("/devices", json=payload)
+
+    assert duplicate.status_code == 409
+    assert "already exists" in duplicate.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("name", ""),
+        ("name", "   "),
+        ("name", "x" * 101),
+        ("device_type", "firewall"),
+        ("ip_address", "not-an-ip"),
+        ("ip_address", "2001:db8::1"),
+    ],
+)
+def test_register_device_rejects_invalid_registration_fields(
+    client: TestClient, field: str, value: str
+) -> None:
+    payload = {
+        "name": "valid-device",
+        "device_type": "router",
+        "ip_address": "192.168.10.22",
+    }
+    payload[field] = value
+
+    response = client.post("/devices", json=payload)
+
+    assert response.status_code == 422
+    assert "detail" in response.json()
+    assert response.headers.get("X-Request-ID")
+
+
 def test_list_devices_filters_sorts_and_preserves_list_response(
     client: TestClient, ordered_devices: list[str]
 ) -> None:
@@ -86,6 +158,63 @@ def test_list_devices_filters_sorts_and_preserves_list_response(
 
     by_ip = client.get("/devices", params={"search": "198.51.100.5"})
     assert [item["device_id"] for item in by_ip.json()] == [ordered_devices[4]]
+
+
+@pytest.mark.parametrize(
+    "status,expected_indices",
+    [
+        ("online", range(0, DEFAULT_PAGE_SIZE + 5, 2)),
+        ("offline", range(1, DEFAULT_PAGE_SIZE + 5, 2)),
+    ],
+)
+def test_list_devices_filters_by_status(
+    client: TestClient,
+    ordered_devices: list[str],
+    status: str,
+    expected_indices: range,
+) -> None:
+    response = client.get("/devices", params={"status": status})
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+    assert [item["device_id"] for item in response.json()] == [
+        ordered_devices[index] for index in expected_indices
+    ]
+
+
+@pytest.mark.parametrize(
+    "device_type,type_index",
+    [("router", 0), ("switch", 1), ("server", 2)],
+)
+def test_list_devices_filters_by_each_device_type(
+    client: TestClient,
+    ordered_devices: list[str],
+    device_type: str,
+    type_index: int,
+) -> None:
+    response = client.get("/devices", params={"device_type": device_type})
+
+    assert response.status_code == 200
+    assert [item["device_id"] for item in response.json()] == [
+        ordered_devices[index]
+        for index in range(type_index, len(ordered_devices), 3)
+    ]
+
+
+def test_list_devices_search_matches_name_case_insensitively_and_empty_is_list(
+    client: TestClient, ordered_devices: list[str]
+) -> None:
+    by_name = client.get("/devices", params={"search": "RoUtEr-00"})
+    assert [item["device_id"] for item in by_name.json()] == [ordered_devices[0]]
+
+    no_matches = client.get(
+        "/devices",
+        params={"search": "no-device-with-this-name"},
+        headers={"X-Request-ID": "empty-device-search-401"},
+    )
+    assert no_matches.status_code == 200
+    assert no_matches.headers["X-Request-ID"] == "empty-device-search-401"
+    assert no_matches.json() == []
 
 
 def test_list_devices_pagination_defaults_and_explicit_limit(

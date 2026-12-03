@@ -1,0 +1,19 @@
+Indexes: []
+[device alert count/group-by]
+6 | 0 | 0 | SCAN alerts
+8 | 0 | 0 | USE TEMP B-TREE FOR GROUP BY
+[latest alert row-number subquery]
+3 | 0 | 0 | CO-ROUTINE (subquery-2)
+6 | 3 | 0 | SCAN alerts
+16 | 3 | 0 | USE TEMP B-TREE FOR ORDER BY
+34 | 0 | 0 | SCAN (subquery-2)
+[device-alert left join]
+8 | 0 | 0 | SCAN d USING INDEX sqlite_autoindex_devices_1
+19 | 0 | 0 | SEARCH a USING AUTOMATIC COVERING INDEX (device_id=?) LEFT-JOIN
+Integrity check: ok
+Foreign key check: []
+Device status counts: [('offline', 11), ('online', 13)]
+Device type/status counts: [('router', 'offline', 9), ('router', 'online', 4), ('server', 'offline', 1), ('server', 'online', 4), ('switch', 'offline', 1), ('switch', 'online', 5)]
+Total alerts: 11
+Repeated-alert devices: [('Cisco-Core-Router-01', 2)]
+Chennai sample exists: 1
