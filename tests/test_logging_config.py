@@ -123,7 +123,7 @@ def test_redaction_masks_fake_token_and_preserves_safe_fields(
 def test_request_id_is_generated_supplied_or_replaced_if_invalid(
     client: TestClient, json_log_output: io.StringIO
 ) -> None:
-    generated = client.get("/health")
+    generated = client.get("/health?search=must-not-be-logged")
     assert generated.status_code == 200
     generated_id = generated.headers["X-Request-ID"]
     assert len(generated_id) == 32
@@ -148,7 +148,11 @@ def test_request_id_is_generated_supplied_or_replaced_if_invalid(
         assert matching[0]["level"] == "info"
         assert isinstance(matching[0]["timestamp"], str)
         assert matching[0]["status_code"] == 200
+        assert matching[0]["method"] == "GET"
+        assert matching[0]["path"] == "/health"
+        assert matching[0]["duration_ms"] >= 0
     assert "unsafe value containing spaces" not in captured
+    assert "must-not-be-logged" not in captured
 
 
 def test_api_statuses_and_alert_correlation(
@@ -182,7 +186,8 @@ def test_api_statuses_and_alert_correlation(
     assert duplicate.status_code == 409
     assert duplicate.headers.get("X-Request-ID")
 
-    missing = client.get(f"/devices/{uuid4()}")
+    missing_id = uuid4()
+    missing = client.get(f"/devices/{missing_id}")
     assert missing.status_code == 404
     assert missing.headers.get("X-Request-ID")
 
@@ -229,3 +234,65 @@ def test_api_statuses_and_alert_correlation(
     assert {"device_registration_requested", "device_registered"} <= {
         event["event"] for event in registration_events
     }
+
+    warnings = [event for event in events if event["event"] == "domain_error"]
+    assert len(warnings) == 2
+    assert all(event["level"] == "warning" for event in warnings)
+    assert {
+        (event["error_type"], event["device_id"]) for event in warnings
+    } == {
+        ("DeviceAlreadyExistsError", device_id),
+        ("DeviceNotFoundError", str(missing_id)),
+    }
+    assert not any(event["event"] == "device_not_found" for event in events)
+
+    completed = [event for event in events if event["event"] == "request_completed"]
+    request_ids = [
+        created.headers["X-Request-ID"],
+        duplicate.headers["X-Request-ID"],
+        missing.headers["X-Request-ID"],
+        invalid.headers["X-Request-ID"],
+        offline.headers["X-Request-ID"],
+        again.headers["X-Request-ID"],
+        alerts.headers["X-Request-ID"],
+    ]
+    assert all(
+        sum(event["request_id"] == request_id for event in completed) == 1
+        for request_id in request_ids
+    )
+
+
+def test_unexpected_exception_logs_stack_and_one_completion(
+    client: TestClient, json_log_output: io.StringIO
+) -> None:
+    def fail() -> None:
+        raise RuntimeError("test-only failure")
+
+    main.app.add_api_route("/_test/unexpected", fail, methods=["GET"])
+    try:
+        with pytest.raises(RuntimeError, match="test-only failure"):
+            client.get("/_test/unexpected", headers={"X-Request-ID": "error-test-1"})
+    finally:
+        main.app.router.routes = [
+            route
+            for route in main.app.router.routes
+            if getattr(route, "endpoint", None) is not fail
+        ]
+
+    events = _json_events(json_log_output.getvalue())
+    failures = [event for event in events if event["event"] == "request_failed"]
+    assert len(failures) == 1
+    assert failures[0]["level"] == "error"
+    assert failures[0]["error_type"] == "RuntimeError"
+    assert "Traceback" in failures[0]["exception"]
+    assert "test-only failure" not in failures[0]["exception"]
+    assert "error" not in failures[0]
+
+    completed = [
+        event
+        for event in events
+        if event["event"] == "request_completed"
+        and event.get("request_id") == "error-test-1"
+    ]
+    assert len(completed) == 1
+    assert completed[0]["status_code"] == 500

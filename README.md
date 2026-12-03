@@ -11,6 +11,25 @@ python -m uvicorn app.main:app --reload
 
 The API is available at `http://127.0.0.1:8000`; interactive docs are at `/docs`.
 
+To try the alert workflow with a new device ID, run:
+
+```bash
+DEVICE_ID="$(python -c 'import uuid; print(uuid.uuid4())')"
+curl -i -X POST http://127.0.0.1:8000/devices \
+  -H 'Content-Type: application/json' \
+  -H 'X-Request-ID: lab-trace-register-401' \
+  -d "{\"device_id\":\"$DEVICE_ID\",\"name\":\"demo-router\",\"device_type\":\"router\",\"ip_address\":\"192.168.10.254\",\"status\":\"online\"}"
+curl -i -X PATCH "http://127.0.0.1:8000/devices/$DEVICE_ID/status" \
+  -H 'Content-Type: application/json' \
+  -H 'X-Request-ID: lab-trace-401' \
+  -d '{"status":"offline"}'
+```
+
+The PATCH response includes `X-Request-ID: lab-trace-401`. Repeating the PATCH
+with status `offline` does not create another alert; use `GET /devices/alerts`
+to inspect persisted alerts. These requests use the application's regular
+`netpulse.db` database, so they add data without resetting existing records.
+
 Uvicorn is the ASGI server that runs this FastAPI ASGI application. ASGI supports
 async endpoints such as the simulated probe, while older WSGI interfaces are
 synchronous. The probe endpoint currently performs a synchronous SQLAlchemy lookup
@@ -30,13 +49,18 @@ The middleware returns the selected ID in the response's `X-Request-ID` header.
 Example:
 
 ```json
-{"event":"device_status_changed","level":"info","timestamp":"2026-12-02T10:25:02.506472Z","request_id":"lab-trace-401","device_id":"RTRTEST","status":"offline"}
+{"device_id":"RTRTEST","status":"offline","event":"device_status_changed","request_id":"lab-trace-401","level":"info","timestamp":"2026-12-03T03:57:09.041921Z"}
+{"device_id":"RTRTEST","event":"offline_alert_created","request_id":"lab-trace-401","level":"info","timestamp":"2026-12-03T03:57:09.043582Z"}
+{"method":"PATCH","path":"/{device_id}/status","status_code":200,"duration_ms":49.4,"event":"request_completed","request_id":"lab-trace-401","level":"info","timestamp":"2026-12-03T03:57:09.081302Z"}
 ```
 
 `request_id` correlates events from one HTTP request; `device_id` identifies the
-device involved and can appear across many requests. For example, a status
-transition and its offline alert share a request ID while using the same device
-ID.
+device involved and can appear across many requests. Middleware binds the
+validated request ID to all log events for that request and returns it in the
+response header. A status transition, its offline alert, and request completion
+therefore share the request ID, while the device ID identifies the same device
+across different requests. Completion events include the HTTP method, route
+template (or query-free path), status code, and elapsed time in milliseconds.
 
 Use INFO for successful business events and request completion, WARNING for
 expected conditions such as an unknown device or client error, and ERROR for
@@ -46,6 +70,9 @@ other secrets. A processor masks exact top-level fields named `password`,
 last-resort safety net. It does not make logging sensitive payloads safe:
 developers must still avoid whole bodies, personal data, and nested sensitive
 structures.
+
+Run the test suite with `python -m pytest -q`. TestClient uses a temporary
+SQLite database, leaving `netpulse.db` untouched.
 
 The API includes device creation, listing, lookup, and status updates, plus
 `GET /health`, `GET /devices/summary`, `GET /devices/alerts`, and

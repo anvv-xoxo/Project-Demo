@@ -1,5 +1,6 @@
 import logging
 import sys
+import traceback
 from typing import Any
 
 import structlog
@@ -18,12 +19,36 @@ def redact_sensitive_fields(
     return event_dict
 
 
+def format_safe_exc_info(
+    logger: Any, method_name: str, event_dict: dict[str, Any]
+) -> dict[str, Any]:
+    exc_info = event_dict.pop("exc_info", None)
+    if not exc_info:
+        return event_dict
+    if exc_info is True:
+        exc_info = sys.exc_info()
+
+    exception_type, _, traceback_object = exc_info
+    if exception_type is None:
+        return event_dict
+    frames = traceback.extract_tb(traceback_object) if traceback_object else []
+    stack = "".join(
+        f'  File "{frame.filename}", line {frame.lineno}, in {frame.name}\n'
+        for frame in frames
+    )
+    event_dict["exception"] = (
+        f"Traceback (most recent call last):\n{stack}{exception_type.__name__}\n"
+    )
+    return event_dict
+
+
 def _processors() -> list[Any]:
     return [
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", key="timestamp", utc=True),
         redact_sensitive_fields,
+        format_safe_exc_info,
     ]
 
 

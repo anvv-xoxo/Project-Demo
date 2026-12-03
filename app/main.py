@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 import re
+import time
 import uuid
 
 from fastapi import FastAPI, Request
@@ -45,19 +46,26 @@ async def request_context_middleware(
         request_id = uuid.uuid4().hex
 
     structlog.contextvars.bind_contextvars(request_id=request_id)
+    started_at = time.perf_counter()
     status_code = 500
     try:
         response = await call_next(request)
         status_code = response.status_code
         response.headers["X-Request-ID"] = request_id
         return response
+    except Exception as error:
+        logger.exception("request_failed", error_type=type(error).__name__)
+        raise
     finally:
-        if status_code >= 500:
-            logger.error("request_completed", status_code=status_code)
-        elif status_code >= 400:
-            logger.warning("request_completed", status_code=status_code)
-        else:
-            logger.info("request_completed", status_code=status_code)
+        route = request.scope.get("route")
+        path = getattr(route, "path", request.url.path)
+        logger.info(
+            "request_completed",
+            method=request.method,
+            path=path,
+            status_code=status_code,
+            duration_ms=(time.perf_counter() - started_at) * 1000,
+        )
         structlog.contextvars.clear_contextvars()
 
 
@@ -65,6 +73,11 @@ async def request_context_middleware(
 async def device_already_exists_handler(
     request: Request, error: DeviceAlreadyExistsError
 ) -> JSONResponse:
+    logger.warning(
+        "domain_error",
+        error_type=type(error).__name__,
+        device_id=str(error.device_id),
+    )
     return JSONResponse(status_code=409, content={"detail": str(error)})
 
 
@@ -72,6 +85,11 @@ async def device_already_exists_handler(
 async def device_not_found_handler(
     request: Request, error: DeviceNotFoundError
 ) -> JSONResponse:
+    logger.warning(
+        "domain_error",
+        error_type=type(error).__name__,
+        device_id=str(error.device_id),
+    )
     return JSONResponse(status_code=404, content={"detail": str(error)})
 
 

@@ -17,16 +17,16 @@ from app.repositories.device_repository import DeviceRepository
 logger = structlog.get_logger(__name__)
 
 
-def _log_device_not_found(device_id: UUID) -> None:
-    logger.warning("device_not_found", device_id=str(device_id))
-
-
 class DeviceAlreadyExistsError(Exception):
-    pass
+    def __init__(self, device_id: UUID) -> None:
+        self.device_id = device_id
+        super().__init__(f"Device {device_id} already exists")
 
 
 class DeviceNotFoundError(Exception):
-    pass
+    def __init__(self, device_id: UUID) -> None:
+        self.device_id = device_id
+        super().__init__(f"Device {device_id} not found")
 
 
 class DeviceService:
@@ -35,7 +35,7 @@ class DeviceService:
 
     def register(self, payload: DeviceCreate) -> DeviceResponse:
         if self.repository.get_device(payload.device_id) is not None:
-            raise DeviceAlreadyExistsError(f"Device {payload.device_id} already exists")
+            raise DeviceAlreadyExistsError(payload.device_id)
         device = self.repository.add_device(payload)
         logger.info("device_registered", device_id=str(device.device_id))
         return device
@@ -62,8 +62,7 @@ class DeviceService:
     def get_device(self, device_id: UUID) -> DeviceResponse:
         device = self.repository.get_device(device_id)
         if device is None:
-            _log_device_not_found(device_id)
-            raise DeviceNotFoundError(f"Device {device_id} not found")
+            raise DeviceNotFoundError(device_id)
         return device
 
     def get(self, device_id: UUID) -> DeviceResponse:
@@ -72,13 +71,11 @@ class DeviceService:
     def update_status(self, device_id: UUID, status: DeviceStatus) -> DeviceResponse:
         current_device = self.repository.get_device(device_id)
         if current_device is None:
-            _log_device_not_found(device_id)
-            raise DeviceNotFoundError(f"Device {device_id} not found")
+            raise DeviceNotFoundError(device_id)
 
         device = self.repository.update_status(device_id, status)
         if device is None:
-            _log_device_not_found(device_id)
-            raise DeviceNotFoundError(f"Device {device_id} not found")
+            raise DeviceNotFoundError(device_id)
 
         logger.info(
             "device_status_changed",
