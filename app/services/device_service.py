@@ -11,6 +11,7 @@ from app.models import (
     DeviceResponse,
     DeviceStatus,
     DeviceSummary,
+    DeviceType,
 )
 from app.repositories.device_repository import DeviceRepository
 
@@ -40,8 +41,21 @@ class DeviceService:
         logger.info("device_registered", device_id=str(device.device_id))
         return device
 
-    def list(self) -> list[DeviceResponse]:
-        return self.repository.list_devices()
+    def list(
+        self,
+        status: DeviceStatus | None = None,
+        device_type: DeviceType | None = None,
+        search: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[DeviceResponse]:
+        return self.repository.list_devices(
+            status=status,
+            device_type=device_type,
+            search=search,
+            limit=limit,
+            offset=offset,
+        )
 
     def get_device_summary(self) -> DeviceSummary:
         devices = self.repository.list_devices()

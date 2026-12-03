@@ -6,10 +6,24 @@ Install dependencies and start the development server:
 
 ```bash
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --port 18766
 ```
 
-The API is available at `http://127.0.0.1:8000`; interactive docs are at `/docs`.
+The API is available at `http://127.0.0.1:18766`; interactive docs are at `/docs`.
+
+## Device dashboard
+
+Start the API above, then run the dashboard in another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal. The development server proxies `/devices`
+to `http://127.0.0.1:18766`; the dashboard reads the API inventory at startup.
+Create a production build with `npm run build` from `frontend/`.
 
 To try the alert workflow with a new device ID, run:
 

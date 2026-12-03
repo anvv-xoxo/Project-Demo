@@ -1,0 +1,4 @@
+Inserted 15 demo devices; skipped 0 existing records.
+Inserted 0 demo devices; skipped 15 existing records.
+Isolated fixture totals: 16 devices (12 online, 4 offline)
+Original fixture record remains: True

@@ -1,0 +1,13 @@
+
+> netpulse-dashboard@1.0.0 build
+> tsc -b && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 27 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.58 kB │ gzip:  0.34 kB
+dist/assets/index-CoQZDgeB.css    8.62 kB │ gzip:  2.64 kB
+dist/assets/index-CjIgBKWM.js   151.76 kB │ gzip: 48.45 kB
+✓ built in 1.06s

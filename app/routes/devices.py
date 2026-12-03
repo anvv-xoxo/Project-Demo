@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 import structlog
 
@@ -10,7 +10,9 @@ from app.models import (
     DeviceCreate,
     DeviceResponse,
     DeviceSummary,
+    DeviceStatus,
     StatusUpdate,
+    DeviceType,
 )
 from app.repositories.device_repository import SQLAlchemyDeviceRepository
 from app.services.probe import simulate_device_probe
@@ -18,6 +20,8 @@ from app.services.device_service import DeviceService
 
 router = APIRouter()
 logger = structlog.get_logger(__name__)
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
 
 
 def get_device_service(
@@ -37,9 +41,23 @@ def create_device(
 
 @router.get("", response_model=list[DeviceResponse])
 def list_devices(
+    status_filter: DeviceStatus | None = Query(default=None, alias="status"),
+    device_type: DeviceType | None = None,
+    search: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=MAX_PAGE_SIZE),
+    offset: int | None = Query(default=None, ge=0),
     device_service: DeviceService = Depends(get_device_service),
 ) -> list[DeviceResponse]:
-    return device_service.list()
+    effective_limit = limit
+    if effective_limit is None and offset is not None:
+        effective_limit = DEFAULT_PAGE_SIZE
+    return device_service.list(
+        status=status_filter,
+        device_type=device_type,
+        search=search,
+        limit=effective_limit,
+        offset=offset or 0,
+    )
 
 
 @router.get("/summary", response_model=DeviceSummary)
