@@ -1,0 +1,2 @@
+$ python manage.py seed_devices
+Created: 15; already existing: 0; current total: 15

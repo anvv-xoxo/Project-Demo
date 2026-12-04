@@ -1,5 +1,9 @@
 # Netpulse Device API
 
+## Capstone folders
+
+Use the [capstone index](capstones/README.md) to navigate Hands-on 1–8. Hands-on 1–7 share this cumulative FastAPI/React source tree; Hands-on 8 is the separate Django project.
+
 A small FastAPI modular monolith with a SQLite-backed device repository.
 
 Install dependencies and start the development server:

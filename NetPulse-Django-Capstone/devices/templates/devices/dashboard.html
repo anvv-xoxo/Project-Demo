@@ -1,0 +1,31 @@
+{% extends 'devices/base.html' %}
+{% block title %}Overview | NetPulse{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">NETWORK OPERATIONS</p>
+    <h1>Device overview</h1>
+    <p class="intro">A live view of your managed network inventory.</p>
+  </div>
+  <a class="button button-primary" href="{% url 'admin:devices_device_add' %}">＋ Add Device</a>
+</section>
+<section class="metrics" aria-label="Device summary">
+  <article class="metric-card"><span class="metric-label">Total devices</span><strong>{{ total_devices }}</strong><span class="metric-note">Across all locations</span></article>
+  <article class="metric-card"><span class="metric-label">Online</span><strong class="metric-online">{{ online_devices }}</strong><span class="metric-note">Reporting normally</span></article>
+  <article class="metric-card"><span class="metric-label">Offline</span><strong class="metric-offline">{{ offline_devices }}</strong><span class="metric-note">Needs attention</span></article>
+  <article class="metric-card"><span class="metric-label">Locations</span><strong>{{ location_count }}</strong><span class="metric-note">Distinct sites monitored</span></article>
+</section>
+<section class="welcome-card">
+  <div class="welcome-icon">⌁</div>
+  <div>
+    <p class="eyebrow">INVENTORY</p>
+    <h2>Monitor every connection</h2>
+    <p>Browse, search, and filter routers, switches, and servers from one place.</p>
+  </div>
+  <a class="text-link" href="{% url 'device_list' %}">View device inventory <span aria-hidden="true">→</span></a>
+</section>
+<section class="flow-note">
+  <h2>How this page is rendered</h2>
+  <p>Browser → URL route → view → Device model / ORM → SQLite → template → browser</p>
+</section>
+{% endblock %}

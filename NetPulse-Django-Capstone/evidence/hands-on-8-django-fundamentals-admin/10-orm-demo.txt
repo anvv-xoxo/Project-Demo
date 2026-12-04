@@ -1,0 +1,9 @@
+$ python manage.py shell ORM demonstration
+7 objects imported automatically (use -v 2 for details).
+
+all(): ['RTR-BLR-001', 'RTR-CBE-001', 'RTR-CHN-001', 'RTR-HYD-001', 'RTR-MUM-001', 'SRV-BLR-001', 'SRV-CBE-001', 'SRV-CHN-001', 'SRV-HYD-001', 'SRV-MUM-001', 'SWT-BLR-001', 'SWT-CBE-001', 'SWT-CHN-001', 'SWT-HYD-001', 'SWT-MUM-001']
+count(): 15
+filter(status=Online): 11
+filter(device_type=Router): 5
+filter(location=Chennai): 3
+filter(device_name__icontains=server): 5

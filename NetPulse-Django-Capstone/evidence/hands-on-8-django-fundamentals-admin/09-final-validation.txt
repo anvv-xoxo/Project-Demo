@@ -1,0 +1,20 @@
+$ python manage.py check
+System check identified no issues (0 silenced).
+
+$ python manage.py test
+Creating test database for alias 'default'...
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.135s
+
+OK
+Destroying test database for alias 'default'...
+Found 10 test(s).
+System check identified no issues (0 silenced).
+
+$ python manage.py makemigrations --check --dry-run
+No changes detected
+
+$ python manage.py showmigrations devices
+devices
+ [X] 0001_initial
