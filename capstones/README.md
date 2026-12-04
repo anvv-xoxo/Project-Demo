@@ -16,3 +16,4 @@ Hands-on 8 is intentionally independent: its Django project and SQLite database 
 - [Hands-on 6: React Device Management](hands-on-06-react-device-management/README.md)
 - [Hands-on 7: Advanced SQLite Analytics](hands-on-07-advanced-sqlite-analytics/README.md)
 - [Hands-on 8: Django Fundamentals and Admin](hands-on-08-django-fundamentals-admin/README.md)
+- [Hands-on 9: Authentication and Secure Coding](hands-on-09-authentication-secure-coding/README.md)

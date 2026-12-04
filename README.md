@@ -2,18 +2,18 @@
 
 ## Capstone folders
 
-Use the [capstone index](capstones/README.md) to navigate Hands-on 1–8. Hands-on 1–7 share this cumulative FastAPI/React source tree; Hands-on 8 is the separate Django project.
+Use the [capstone index](capstones/README.md) to navigate Hands-on 1–9. Hands-on 1–7 and 9 share this cumulative FastAPI/React source tree; Hands-on 8 is the separate Django project.
 
 A small FastAPI modular monolith with a SQLite-backed device repository.
 
-Install dependencies and start the development server:
+Install dependencies and start the development server for Hands-on 9:
 
 ```bash
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 18766
+python -m uvicorn app.main:app --reload --port 8001
 ```
 
-The API is available at `http://127.0.0.1:18766`; interactive docs are at `/docs`.
+The API is available at `http://127.0.0.1:8001`; interactive docs are at `/docs`.
 
 ## Device dashboard
 
@@ -26,18 +26,24 @@ npm run dev
 ```
 
 Open the Vite URL shown in the terminal. The development server proxies `/devices`
-to `http://127.0.0.1:18766`; the dashboard reads the API inventory at startup.
+to `http://127.0.0.1:8001`; sign in before the dashboard reads protected inventory.
 Create a production build with `npm run build` from `frontend/`.
 
 To try the alert workflow with a new device ID, run:
 
+First sign in at `POST /auth/login` and keep the returned access token in a
+local shell variable named `NETPULSE_ACCESS_TOKEN`. Do not paste it into source
+files, screenshots, or chat.
+
 ```bash
 DEVICE_ID="$(python -c 'import uuid; print(uuid.uuid4())')"
-curl -i -X POST http://127.0.0.1:18766/devices \
+curl -i -X POST http://127.0.0.1:8001/devices \
+  -H "Authorization: Bearer $NETPULSE_ACCESS_TOKEN" \
   -H 'Content-Type: application/json' \
   -H 'X-Request-ID: lab-trace-register-401' \
   -d "{\"device_id\":\"$DEVICE_ID\",\"name\":\"demo-router\",\"device_type\":\"router\",\"ip_address\":\"192.168.10.254\",\"status\":\"online\"}"
-curl -i -X PATCH "http://127.0.0.1:18766/devices/$DEVICE_ID/status" \
+curl -i -X PATCH "http://127.0.0.1:8001/devices/$DEVICE_ID/status" \
+  -H "Authorization: Bearer $NETPULSE_ACCESS_TOKEN" \
   -H 'Content-Type: application/json' \
   -H 'X-Request-ID: lab-trace-401' \
   -d '{"status":"offline"}'
@@ -107,9 +113,9 @@ existing `device_id` returns `409 Conflict` with a useful detail message.
 `PATCH /devices/{device_id}/status` updates status. These operations are also
 available in Swagger UI at `/docs`.
 
-The React dashboard calls `/devices` on its own origin; Vite proxies that path
-to the API at `http://127.0.0.1:18766`, so development does not require separate
-backend CORS configuration.
+The React dashboard calls `/auth`, `/devices`, and `/analytics` on its own
+origin; Vite proxies those paths to `http://127.0.0.1:8001`. Direct browser
+requests are restricted by the backend CORS allowlist.
 
 ## Device search and analytics
 
@@ -148,3 +154,58 @@ Run the tests and the sequential-versus-concurrent I/O demo with:
 python -m pytest -q
 python -m examples.async_probe_demo
 ```
+
+## Authentication and secure access
+
+The public routes are `GET /health`, `POST /auth/login`, and local interactive
+API documentation. `GET /auth/me` returns the signed-in user's safe profile.
+Device inventory, alerts, analytics, details, and the simulated probe require a
+valid bearer token. Admin users may register devices and update status; viewers
+may read but receive `403 Forbidden` for writes. Missing, invalid, expired,
+inactive-user, or deleted-user credentials return a generic `401` with
+`WWW-Authenticate: Bearer`.
+
+Copy `.env.example` to `.env`. In development, an absent `JWT_SECRET_KEY` is
+generated with secure randomness and written to the ignored `.env` file. In
+production, set `NETPULSE_ENV=production` and provide `JWT_SECRET_KEY` through
+the deployment secret manager; startup fails if it is missing. Never commit
+`.env` or paste secret values into chat. The access token uses HS256 and expires
+after 30 minutes. Passwords are stored as Argon2 hashes and never appear in
+profile responses or validation errors.
+
+Set `DEMO_ADMIN_PASSWORD` and `DEMO_VIEWER_PASSWORD` locally in `.env`, each at
+least 12 characters, then run `python -m scripts.seed_users` twice. The first
+run creates missing `netpulse-admin` and `netpulse-viewer` accounts; the second
+creates zero duplicates. Existing accounts are skipped without changing their
+password, role, or active status. The command prints counts only, never secrets
+or hashes. Tests use temporary SQLite files and test-only credentials; they do
+not seed the live database.
+
+The React app keeps its token and profile in memory only. Refreshing or signing
+out clears the session and requires login again; a `401` also returns to login,
+while a `403` keeps the session and reports insufficient permission. The API
+rechecks the active user and current role in SQLite on each protected request,
+so deactivation or deletion revokes access immediately. Hiding viewer controls
+in React is only a usability measure; FastAPI enforces authorization.
+
+Configured CORS origins default to `http://localhost:5173` and
+`http://127.0.0.1:5173`; configure exact trusted origins for other deployments.
+Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+and `Referrer-Policy: strict-origin-when-cross-origin`. SQLAlchemy parameterizes
+database operations, and React renders API strings as escaped text. Existing
+structured-log redaction remains a safety net; authentication code does not
+log passwords, hashes, or tokens. Login rate limiting, MFA, password reset,
+refresh tokens, and production HTTPS/deployment hardening remain out of scope.
+
+## Hands-on 9 checks
+
+```bash
+python -m pytest -q
+python -m scripts.seed_users
+cd frontend && npm run build
+```
+
+The route matrix and current security review are in
+[SECURITY_ASSESSMENT.md](SECURITY_ASSESSMENT.md). Hands-on 9 screenshots and
+test/seed transcripts are organized in
+`docs/evidence/hands-on-9-authentication-secure-coding/`.

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 import structlog
 
+from app.auth import get_current_user, require_admin
 from app.db.database import get_session
 from app.models import (
     AlertResponse,
@@ -30,7 +31,12 @@ def get_device_service(
     return DeviceService(SQLAlchemyDeviceRepository(session))
 
 
-@router.post("", response_model=DeviceResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=DeviceResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
 def create_device(
     payload: DeviceCreate,
     device_service: DeviceService = Depends(get_device_service),
@@ -39,7 +45,9 @@ def create_device(
     return device_service.register(payload)
 
 
-@router.get("", response_model=list[DeviceResponse])
+@router.get(
+    "", response_model=list[DeviceResponse], dependencies=[Depends(get_current_user)]
+)
 def list_devices(
     status_filter: DeviceStatus | None = Query(default=None, alias="status"),
     device_type: DeviceType | None = None,
@@ -60,21 +68,29 @@ def list_devices(
     )
 
 
-@router.get("/summary", response_model=DeviceSummary)
+@router.get(
+    "/summary",
+    response_model=DeviceSummary,
+    dependencies=[Depends(get_current_user)],
+)
 def get_device_summary(
     device_service: DeviceService = Depends(get_device_service),
 ) -> DeviceSummary:
     return device_service.get_device_summary()
 
 
-@router.get("/alerts", response_model=list[AlertResponse])
+@router.get(
+    "/alerts",
+    response_model=list[AlertResponse],
+    dependencies=[Depends(get_current_user)],
+)
 def list_alerts(
     device_service: DeviceService = Depends(get_device_service),
 ) -> list[AlertResponse]:
     return device_service.list_alerts()
 
 
-@router.get("/{device_id}/probe")
+@router.get("/{device_id}/probe", dependencies=[Depends(get_current_user)])
 async def probe_device(
     device_id: UUID,
     device_service: DeviceService = Depends(get_device_service),
@@ -83,7 +99,11 @@ async def probe_device(
     return await simulate_device_probe(str(device_id))
 
 
-@router.get("/{device_id}", response_model=DeviceResponse)
+@router.get(
+    "/{device_id}",
+    response_model=DeviceResponse,
+    dependencies=[Depends(get_current_user)],
+)
 def get_device(
     device_id: UUID,
     device_service: DeviceService = Depends(get_device_service),
@@ -91,8 +111,17 @@ def get_device(
     return device_service.get_device(device_id)
 
 
-@router.patch("/{device_id}/status", response_model=DeviceResponse)
-@router.patch("/{device_id}", response_model=DeviceResponse, include_in_schema=False)
+@router.patch(
+    "/{device_id}/status",
+    response_model=DeviceResponse,
+    dependencies=[Depends(require_admin)],
+)
+@router.patch(
+    "/{device_id}",
+    response_model=DeviceResponse,
+    include_in_schema=False,
+    dependencies=[Depends(require_admin)],
+)
 def update_device(
     device_id: UUID,
     payload: StatusUpdate,

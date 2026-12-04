@@ -11,7 +11,10 @@ from sqlalchemy.orm import sessionmaker
 import app.db.database as database
 import app.main as main
 from app.db.database import Base
-from app.db.models import AlertRow
+from app.db.models import AlertRow, UserRow
+from app.security import create_access_token, hash_password
+
+_TEST_ADMIN_HASH = hash_password("pytest-only-admin-password")
 
 
 @pytest.fixture
@@ -24,6 +27,15 @@ def client(
     )
     Base.metadata.create_all(engine)
     test_session_factory = sessionmaker(bind=engine, autoflush=False)
+    with test_session_factory() as session:
+        session.add(
+            UserRow(
+                username="pytest-admin",
+                hashed_password=_TEST_ADMIN_HASH,
+                role="admin",
+            )
+        )
+        session.commit()
 
     def override_get_session():
         session = test_session_factory()
@@ -39,7 +51,10 @@ def client(
     monkeypatch.setattr(main, "engine", engine)
     main.app.dependency_overrides[database.get_session] = override_get_session
     try:
-        with TestClient(main.app) as test_client:
+        headers = {
+            "Authorization": f"Bearer {create_access_token('pytest-admin')}"
+        }
+        with TestClient(main.app, headers=headers) as test_client:
             yield test_client
     finally:
         main.app.dependency_overrides.clear()

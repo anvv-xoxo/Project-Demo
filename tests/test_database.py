@@ -85,7 +85,7 @@ def test_startup_creates_database_tables(
     asyncio.run(run_lifespan())
 
     assert configure_calls == 1
-    assert {"devices", "alerts"} <= set(inspect(test_engine).get_table_names())
+    assert {"devices", "alerts", "users"} <= set(inspect(test_engine).get_table_names())
 
 
 def test_request_routes_use_function_scoped_sessions() -> None:

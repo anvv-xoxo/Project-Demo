@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { apiFetch } from "./api";
+import { useAuth } from "./AuthContext";
 
 type DeviceType = "router" | "switch" | "server";
 type DeviceStatus = "online" | "offline";
@@ -143,9 +145,14 @@ async function responseError(response: Response): Promise<string> {
 async function fetchDevices(
   signal: AbortSignal,
   params?: URLSearchParams,
+  token: string | null = null,
 ): Promise<Device[]> {
   const query = params?.toString();
-  const response = await fetch(`/devices${query ? `?${query}` : ""}`, { signal });
+  const response = await apiFetch(
+    `/devices${query ? `?${query}` : ""}`,
+    token,
+    { signal },
+  );
   if (!response.ok) {
     throw new Error(`The device service returned HTTP ${response.status}.`);
   }
@@ -157,8 +164,11 @@ async function fetchDevices(
   return body;
 }
 
-async function registerDevice(payload: DeviceRegistration): Promise<Device> {
-  const response = await fetch("/devices", {
+async function registerDevice(
+  payload: DeviceRegistration,
+  token: string | null,
+): Promise<Device> {
+  const response = await apiFetch("/devices", token, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -174,8 +184,11 @@ async function registerDevice(payload: DeviceRegistration): Promise<Device> {
   return body;
 }
 
-async function fetchDeviceAnalytics(signal: AbortSignal): Promise<DeviceAnalytics> {
-  const response = await fetch("/analytics/devices", { signal });
+async function fetchDeviceAnalytics(
+  signal: AbortSignal,
+  token: string | null,
+): Promise<DeviceAnalytics> {
+  const response = await apiFetch("/analytics/devices", token, { signal });
   if (!response.ok) {
     throw new Error(`The analytics service returned HTTP ${response.status}.`);
   }
@@ -188,6 +201,7 @@ async function fetchDeviceAnalytics(signal: AbortSignal): Promise<DeviceAnalytic
 }
 
 function App() {
+  const { token, user, logout } = useAuth();
   const [devices, setDevices] = useState<Device[]>([]);
   const [allDevices, setAllDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
@@ -207,6 +221,8 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [registrationError, setRegistrationError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [statusUpdateError, setStatusUpdateError] = useState<string | null>(null);
+  const [updatingDeviceId, setUpdatingDeviceId] = useState<string | null>(null);
   const onlineCount = allDevices.filter((device) => device.status === "online").length;
   const offlineCount = allDevices.filter((device) => device.status === "offline").length;
   const hasFilters = Boolean(search.trim() || statusFilter || typeFilter);
@@ -217,7 +233,7 @@ function App() {
     setAllDevicesLoading(true);
     setAllDevicesError(null);
 
-    fetchDevices(controller.signal)
+    fetchDevices(controller.signal, undefined, token)
       .then((result) => {
         setAllDevices(result);
         setAllDevicesError(null);
@@ -239,13 +255,13 @@ function App() {
       });
 
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, token]);
 
   useEffect(() => {
     const controller = new AbortController();
     setAnalyticsLoading(true);
     setAnalyticsError(null);
-    fetchDeviceAnalytics(controller.signal)
+    fetchDeviceAnalytics(controller.signal, token)
       .then(setAnalytics)
       .catch((reason: unknown) => {
         if (reason instanceof Error && reason.name === "AbortError") {
@@ -264,7 +280,7 @@ function App() {
       });
 
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, token]);
 
   useEffect(() => {
     if (!hasFilters) {
@@ -287,7 +303,7 @@ function App() {
     setLoading(true);
     setError(null);
 
-    fetchDevices(controller.signal, params)
+    fetchDevices(controller.signal, params, token)
       .then(setDevices)
       .catch((reason: unknown) => {
         if (reason instanceof Error && reason.name === "AbortError") {
@@ -311,6 +327,7 @@ function App() {
     statusFilter,
     typeFilter,
     refreshKey,
+    token,
   ]);
 
   useEffect(() => {
@@ -342,6 +359,37 @@ function App() {
     setRegistrationError(null);
     setSuccessMessage(null);
     setRegistrationOpen(true);
+  }
+
+  async function changeDeviceStatus(device: Device) {
+    const nextStatus: DeviceStatus = device.status === "online" ? "offline" : "online";
+    setStatusUpdateError(null);
+    setUpdatingDeviceId(device.device_id);
+    try {
+      const response = await apiFetch(
+        `/devices/${encodeURIComponent(device.device_id)}/status`,
+        token,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(await responseError(response));
+      }
+      setRefreshKey((key) => key + 1);
+    } catch (reason: unknown) {
+      setStatusUpdateError(
+        reason instanceof TypeError
+          ? "Unable to reach NetPulse. Check the service connection and try again."
+          : reason instanceof Error
+            ? reason.message
+            : "Unable to update device status.",
+      );
+    } finally {
+      setUpdatingDeviceId(null);
+    }
   }
 
   function closeRegistration() {
@@ -376,7 +424,7 @@ function App() {
         ...registration,
         name,
         ip_address: registration.ip_address.trim(),
-      });
+      }, token);
       setSuccessMessage(`${created.name} was registered successfully.`);
       setRegistrationOpen(false);
       setRegistration(EMPTY_REGISTRATION);
@@ -432,7 +480,11 @@ function App() {
             <span className={`live-indicator${error ? " disconnected" : ""}`}>
               <i aria-hidden="true" /> {error ? "API unavailable" : loading ? "Connecting" : "Live data"}
             </span>
-            <div className="avatar" aria-label="NetPulse workspace">N</div>
+            <div className="auth-identity">
+              <span>{user?.username}</span>
+              <small>{user?.role}</small>
+            </div>
+            <button type="button" className="logout-button" onClick={logout}>Sign out</button>
           </div>
         </header>
 
@@ -444,9 +496,11 @@ function App() {
               <p className="page-subtitle">Monitor your network health and connected devices.</p>
             </div>
             <div className="page-heading-actions">
-              <button className="primary-button add-device-button" onClick={openRegistration}>
-                <span aria-hidden="true">+</span> Add Device
-              </button>
+              {user?.role === "admin" && (
+                <button className="primary-button add-device-button" onClick={openRegistration}>
+                  <span aria-hidden="true">+</span> Add Device
+                </button>
+              )}
               <div className={`updated-badge${error ? " disconnected" : ""}`}>
                 <span className={`status-pulse${error ? " disconnected" : ""}`} aria-hidden="true" />
                 {error ? "API unavailable" : loading ? "Connecting to API" : "Connected to API"}
@@ -456,6 +510,10 @@ function App() {
 
           {successMessage && (
             <div className="success-message" role="status">{successMessage}</div>
+          )}
+
+          {statusUpdateError && (
+            <div className="state-message error-message" role="alert">{statusUpdateError}</div>
           )}
 
           {error && (
@@ -738,6 +796,7 @@ function App() {
                       <th scope="col">Type</th>
                       <th scope="col">IP address</th>
                       <th scope="col">Status</th>
+                      {user?.role === "admin" && <th scope="col">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -755,6 +814,21 @@ function App() {
                         <td><span className="type-label">{device.device_type}</span></td>
                         <td><span className="ip-address">{device.ip_address}</span></td>
                         <td><StatusBadge status={device.status} /></td>
+                        {user?.role === "admin" && (
+                          <td>
+                            <button
+                              type="button"
+                              className="status-action-button"
+                              disabled={updatingDeviceId === device.device_id}
+                              onClick={() => void changeDeviceStatus(device)}
+                              aria-label={`Mark ${device.name} ${device.status === "online" ? "offline" : "online"}`}
+                            >
+                              {updatingDeviceId === device.device_id
+                                ? "Updating…"
+                                : `Mark ${device.status === "online" ? "offline" : "online"}`}
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
