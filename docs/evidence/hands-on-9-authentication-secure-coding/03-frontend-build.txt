@@ -1,0 +1,10 @@
+Command:
+cd frontend && npm run build
+
+Result:
+> tsc -b && vite build
+vite v6.4.6 building for production...
+✓ 30 modules transformed.
+✓ built in 833ms
+
+Exit status: 0

@@ -209,3 +209,9 @@ The route matrix and current security review are in
 [SECURITY_ASSESSMENT.md](SECURITY_ASSESSMENT.md). Hands-on 9 screenshots and
 test/seed transcripts are organized in
 `docs/evidence/hands-on-9-authentication-secure-coding/`.
+
+Latest local verification: **63 backend tests passed** (one Starlette/httpx
+deprecation warning) and the frontend production build succeeded. The existing
+database has 24 devices and 11 alerts; no demo users were seeded because demo
+passwords are not configured in `.env`. The unauthenticated login screenshot is
+captured; Admin and Viewer browser screenshots require locally seeded demo users.

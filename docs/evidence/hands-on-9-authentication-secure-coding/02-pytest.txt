@@ -1,0 +1,11 @@
+Command:
+.venv/bin/python -m pytest -q
+
+Result:
+...............................................................          [100%]
+63 passed, 1 warning in 15.90s
+
+Warning:
+StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.
+
+Auth and seed tests use isolated temporary databases and test-only credentials.
